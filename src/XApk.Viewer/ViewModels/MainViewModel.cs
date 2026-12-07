@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using XApkViewer.Localization;
 using XApkViewer.Models;
 
 namespace XApkViewer.ViewModels;
@@ -20,7 +21,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private ApkReport? _report;
     private bool _isBusy;
     private string _busyStage = string.Empty;
-    private string _statusText = "Ready";
+    private string _statusText = string.Empty;
     private string _errorMessage = string.Empty;
     private string _errorDetail = string.Empty;
     private ImageSource? _iconImage;
@@ -43,6 +44,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    private static string L(string key) => S.L(key);
+
     public ApkReport? Report
     {
         get => _report;
@@ -56,6 +59,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IdentityPackage));
             OnPropertyChanged(nameof(IdentityVersion));
             OnPropertyChanged(nameof(SignatureStatus));
+            OnPropertyChanged(nameof(SignatureStatusTone));
             OnPropertyChanged(nameof(SignatureSummaryText));
             OnPropertyChanged(nameof(SignatureSchemesText));
             OnPropertyChanged(nameof(SignatureCertificateText));
@@ -140,13 +144,24 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public string IdentityPackage => _report?.Manifest.PackageName is { Length: > 0 } package
         ? package
-        : _report is null ? "Drop an APK to inspect it" : "package name not readable";
+        : _report is null ? L("S.Sidebar.NoFile") : L("S.Sidebar.PackageUnreadable");
 
     public string IdentityVersion => _report is null
-        ? AppInfo.Tagline
-        : $"Version {_report.VersionText}";
+        ? L("S.App.Tagline")
+        : $"{L("S.Sidebar.Version")} {_report.VersionText}";
 
-    public string SignatureStatus => _report?.Signature.Status ?? "No file loaded";
+    public string SignatureStatus => _report?.Signature.Status ?? L("S.Sidebar.NoFileLoaded");
+
+    /// <summary>
+    /// Presentation tone for the signature badge: ok, warn or bad. Bound to the
+    /// colour converters so a theme change can repaint without re-parsing text.
+    /// </summary>
+    public string SignatureStatusTone => _report?.Signature.Status switch
+    {
+        "Verified" => "ok",
+        "Verified (v1 only)" => "warn",
+        _ => "bad",
+    };
 
     public string SignatureSummaryText
     {
@@ -154,26 +169,26 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             if (_report is null)
             {
-                return "Open an APK file to inspect its signing data.";
+                return L("S.Sig.SummaryEmpty");
             }
 
-            string status = _report.Signature.Status;
-            return status switch
+            return _report.Signature.Status switch
             {
-                "Verified" => "The APK Signature Scheme content digests and signatures match the bytes of this file.",
-                "Verified (v1 only)" => "Only the legacy JAR signature verifies. Android 11 and later require APK Signature Scheme v2 or newer.",
-                "Not signed" => "No JAR, v2 or v3 signing data was found. Android will refuse to install this package.",
-                "Signature invalid" => "Signature verification failed. The file may have been modified after signing, or the signing data is malformed.",
-                _ => "Signature analysis did not complete. See the details below.",
+                "Verified" => L("S.Sig.SummaryVerified"),
+                "Verified (v1 only)" => L("S.Sig.SummaryV1Only"),
+                "Not signed" => L("S.Sig.SummaryNotSigned"),
+                "Signature invalid" => L("S.Sig.SummaryInvalid"),
+                _ => L("S.Sig.SummaryUnknown"),
             };
         }
     }
 
     public string SignatureSchemesText => _report is null || _report.Signature.SchemeSummary.Length == 0
-        ? "none"
+        ? L("S.Value.None")
         : _report.Signature.SchemeSummary;
 
-    public string SignatureCertificateText => _report?.Signature.Certificates.FirstOrDefault()?.Subject ?? "no certificate";
+    public string SignatureCertificateText => _report?.Signature.Certificates.FirstOrDefault()?.Subject
+                                              ?? L("S.Value.NotAvailable");
 
     public bool HasNoPermissions => HasReport && Permissions.Count == 0;
 
@@ -197,7 +212,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             }
 
             ManifestInfo manifest = _report.Manifest;
-            return $"{manifest.Components.Count} components  ·  {manifest.Permissions.Count} permissions  ·  {_report.Contents.EntryCount:N0} ZIP entries";
+            return S.F("S.Status.Counts", manifest.Components.Count, manifest.Permissions.Count, _report.Contents.EntryCount);
         }
     }
 
@@ -390,7 +405,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         BusyStage = string.Empty;
         ErrorMessage = message;
         ErrorDetail = detail;
-        StatusText = "Analysis failed";
+        StatusText = L("S.Status.Failed");
     }
 
     public void ClearError()
@@ -432,7 +447,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(HasNoFeatures));
         OnPropertyChanged(nameof(HasNoLibraries));
 
-        StatusText = $"{report.FileName}  ·  {report.Contents.EntryCount:N0} entries  ·  analyzed in {report.Duration.TotalMilliseconds:0} ms";
+        StatusText = S.F("S.Status.Loaded", report.FileName, report.Contents.EntryCount, report.Duration.TotalMilliseconds);
     }
 
     private static ImageSource? DecodeIcon(byte[]? bytes)

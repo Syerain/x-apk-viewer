@@ -86,7 +86,7 @@ public static class ApkAnalyzer
         catch (Exception ex) when (ex is InvalidDataException or ArgumentOutOfRangeException or IndexOutOfRangeException)
         {
             warnings.Add("AndroidManifest.xml could not be decoded: " + ex.Message);
-            report.Issues.Add(new Issue(IssueSeverity.Critical, "Manifest could not be decoded", ex.Message));
+            IssueBuilder.AddManifestError(report, ex.Message);
         }
 
         if (resources is not null)
@@ -129,11 +129,11 @@ public static class ApkAnalyzer
         }
 
         progress?.Invoke("Building report");
-        BuildIssues(report, resources);
+        BuildIssues(report);
 
         foreach (string warning in warnings)
         {
-            report.Issues.Add(new Issue(IssueSeverity.Info, "Analysis note", warning));
+            IssueBuilder.AddNote(report, warning);
         }
 
         stopwatch.Stop();
@@ -644,183 +644,5 @@ public static class ApkAnalyzer
         return bytes;
     }
 
-    private static void BuildIssues(ApkReport report, ResourceTable? resources)
-    {
-        ManifestInfo manifest = report.Manifest;
-        SignatureInfo signature = report.Signature;
-
-        if (report.FileSize == 0)
-        {
-            report.Issues.Add(new Issue(IssueSeverity.Critical, "Empty file", "The APK has no content."));
-        }
-
-        if (manifest.Debuggable == true)
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Critical,
-                "Application is debuggable",
-                "android:debuggable is true. A debuggable build allows attaching a debugger and exposing internal data; it is not suitable for distribution."));
-        }
-
-        if (manifest.TestOnly == true)
-        {
-            report.Issues.Add(new Issue(IssueSeverity.Warning, "Test only build", "android:testOnly is true, so the package cannot be installed through normal channels."));
-        }
-
-        if (!report.Signature.Schemes.Any(s => s.Present))
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Critical,
-                "APK is not signed",
-                "No JAR signature, APK Signature Scheme v2 or v3 block was found. Android will refuse to install this package."));
-        }
-        else if (report.Signature.Status == "Signature invalid")
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Critical,
-                "Signature verification failed",
-                report.Signature.Error ?? "The signing data does not match the contents of the file."));
-        }
-        else if (report.Signature.Status == "Verified (v1 only)")
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Warning,
-                "Legacy v1 signature only",
-                "Only JAR signing (v1) is present. Android 11 and later require at least APK Signature Scheme v2, and v1 does not protect the ZIP structure."));
-        }
-
-        if (manifest.MinSdk is null)
-        {
-            report.Issues.Add(new Issue(IssueSeverity.Warning, "No minimum SDK declared", "The manifest does not declare uses-sdk minSdkVersion."));
-        }
-
-        if (manifest.TargetSdk is null)
-        {
-            report.Issues.Add(new Issue(IssueSeverity.Warning, "No target SDK declared", "Applications without targetSdkVersion run in a compatibility mode on current Android versions."));
-        }
-        else if (manifest.TargetSdk < 33)
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Warning,
-                "Low target SDK",
-                $"targetSdkVersion is {manifest.TargetSdk}. Google Play requires a recent target API level, and current Android releases apply compatibility behavior below API 33."));
-        }
-
-        int exportedWithoutPermission = manifest.Components.Count(c =>
-            c.Kind is not "Provider"
-            && c.Exported == "true"
-            && string.IsNullOrWhiteSpace(c.Permission));
-        if (exportedWithoutPermission > 0)
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Warning,
-                "Exported components without a permission",
-                $"{exportedWithoutPermission} activities, services or receivers are exported without android:permission. Any application on the device can start them."));
-        }
-
-        int missingExported = manifest.Components.Count(c => c.ExportedIsDefault);
-        if (missingExported > 0 && manifest.TargetSdk >= 31)
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Warning,
-                "Explicit android:exported is missing",
-                $"{missingExported} components rely on the default exported value. Android 12 and later require an explicit android:exported attribute when the component declares an intent filter."));
-        }
-
-        if (manifest.UsesCleartextTraffic == true)
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Warning,
-                "Cleartext traffic permitted",
-                "android:usesCleartextTraffic is true, so the application may send HTTP traffic without transport encryption."));
-        }
-
-        if (manifest.ExtractNativeLibs == true)
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Info,
-                "Native libraries are extracted at install time",
-                "android:extractNativeLibs is true, which increases installed size compared with loading libraries directly from the APK."));
-        }
-
-        if (manifest.AllowBackup == true && manifest.Debuggable == true)
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Warning,
-                "Backup enabled on a debuggable build",
-                "allowBackup and debuggable are both enabled, which permits extracting application data through ADB."));
-        }
-
-        if (!string.IsNullOrWhiteSpace(manifest.SharedUserId))
-        {
-            report.Issues.Add(new Issue(
-                IssueSeverity.Warning,
-                "Shared user ID declared",
-                $"android:sharedUserId is set to {manifest.SharedUserId}. The attribute is deprecated and couples the package to other applications signed with the same key."));
-        }
-
-        foreach (CertificateInfo certificate in signature.Certificates)
-        {
-            if (certificate.IsExpired)
-            {
-                report.Issues.Add(new Issue(
-                    IssueSeverity.Warning,
-                    "Signing certificate has expired",
-                    $"{certificate.Subject} expired on {certificate.NotAfter:yyyy-MM-dd}. Expiry does not invalidate an installed application, but new signatures should use a current certificate."));
-            }
-            else if (certificate.IsNotYetValid)
-            {
-                report.Issues.Add(new Issue(
-                    IssueSeverity.Warning,
-                    "Signing certificate is not yet valid",
-                    $"{certificate.Subject} becomes valid on {certificate.NotBefore:yyyy-MM-dd}."));
-            }
-        }
-
-        if (manifest.Permissions.Count == 0)
-        {
-            report.Issues.Add(new Issue(IssueSeverity.Info, "No permissions requested", "The manifest declares no uses-permission entries."));
-        }
-        else
-        {
-            int dangerous = manifest.DangerousPermissionCount;
-            if (dangerous > 0)
-            {
-                report.Issues.Add(new Issue(
-                    IssueSeverity.Info,
-                    "Dangerous permissions requested",
-                    $"{dangerous} of {manifest.Permissions.Count} declared permissions are runtime or special access permissions."));
-            }
-        }
-
-        foreach (DexFileInfo dex in report.Contents.DexFiles)
-        {
-            if (dex.MethodCount >= 65536)
-            {
-                report.Issues.Add(new Issue(
-                    IssueSeverity.Warning,
-                    "DEX method limit exceeded",
-                    $"{dex.Name} declares {dex.MethodCount} methods, which exceeds the 65,536 reference limit of a single DEX file."));
-            }
-        }
-
-        if (report.Contents.Abis.Count == 0 && report.Contents.NativeLibraryCount == 0)
-        {
-            report.Issues.Add(new Issue(IssueSeverity.Info, "No native libraries", "The APK contains no lib/<abi> directories, so it relies on the Android runtime for all code."));
-        }
-
-        foreach (EntryInfo entry in report.Contents.Entries)
-        {
-            if (entry.Path.Contains("../", StringComparison.Ordinal) || entry.Path.StartsWith('/') || entry.Path.StartsWith('\\'))
-            {
-                report.Issues.Add(new Issue(
-                    IssueSeverity.Critical,
-                    "Unsafe ZIP entry path",
-                    $"Entry '{entry.Path}' uses a path that escapes the extraction directory. Installing or unpacking this file may overwrite arbitrary files."));
-                break;
-            }
-        }
-
-        _ = resources;
-    }
+    private static void BuildIssues(ApkReport report) => IssueBuilder.Build(report);
 }

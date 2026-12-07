@@ -9,6 +9,9 @@ internal static class ConsoleRunner
 {
     public static int Run(CommandLineOptions options)
     {
+        // Command line output is always English so scripts can rely on it.
+        Localization.S.Apply("en");
+
         if (options.Error is not null)
         {
             Console.Error.WriteLine("error: " + options.Error);

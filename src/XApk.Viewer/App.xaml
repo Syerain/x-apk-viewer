@@ -5,6 +5,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <!-- The palette entry is replaced at runtime by ThemeManager. -->
+                <ResourceDictionary Source="Theme/Palette.Light.xaml" />
                 <ResourceDictionary Source="Theme/Win10Theme.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
@@ -16,6 +18,9 @@
             <converters:SeverityToBackgroundConverter x:Key="SeverityBackground" />
             <converters:SignatureStatusBrushConverter x:Key="SignatureBrush" />
             <converters:SignatureStatusBackgroundConverter x:Key="SignatureBackground" />
+            <converters:LanguageLabelConverter x:Key="LanguageLabel" />
+            <converters:ComponentKindConverter x:Key="KindLabel" />
+            <converters:PhraseConverter x:Key="Phrase" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

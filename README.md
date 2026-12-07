@@ -27,9 +27,31 @@ The magicnum is a single project property, so a new build needs one value:
 dotnet publish ... -p:MagicNum=2
 ```
 
-Current build: versionCode 1, versionName `dev1`. The value is surfaced in four
+Current build: versionCode 2, versionName `dev2`. The value is surfaced in four
 places: the window title, the status bar, `--version` and the report header, and
-the file properties (`File version 1.0.0.0`, `Product version dev1`).
+the file properties (`File version 2.0.0.0`, `Product version dev2`).
+
+## Appearance and language
+
+The interface follows the Windows application theme. Light and dark palettes are
+swapped at runtime, including the window title bar, and the two second poll keeps
+the viewer in step when the system theme changes while it is open. The `More`
+menu pins the theme to Follow system, Light or Dark.
+
+Language follows the Windows display language: Chinese systems start in Simplified
+Chinese, all others in English. Switching through the `More` menu takes effect
+immediately by reloading the window with the current file. Interface chrome,
+overview labels, permission and component tables, signature details and the issue
+list are translated; command line output is always English so scripts stay stable.
+
+Both preferences are stored in `%LOCALAPPDATA%\x-apk-viewer\settings.json`:
+
+```json
+{ "Language": "auto", "Theme": "auto" }
+```
+
+`Language` accepts `auto`, `en` and `zh`; `Theme` accepts `auto`, `light` and
+`dark`. Deleting the file restores the defaults.
 
 ## Usage
 

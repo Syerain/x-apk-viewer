@@ -19,7 +19,7 @@
       MagicNum=0, which yields versionCode 0 and versionName dev.
       Override per build with -p:MagicNum=<n>.
     -->
-    <MagicNum Condition="'$(MagicNum)' == ''">1</MagicNum>
+    <MagicNum Condition="'$(MagicNum)' == ''">2</MagicNum>
     <Version>$(MagicNum).0.0</Version>
     <AssemblyVersion>$(MagicNum).0.0.0</AssemblyVersion>
     <FileVersion>$(MagicNum).0.0.0</FileVersion>

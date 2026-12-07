@@ -35,24 +35,37 @@ public sealed class Issue
     {
     }
 
-    public Issue(IssueSeverity severity, string title, string detail)
+    /// <summary>
+    /// An issue is stored as localization keys plus format arguments, so the same
+    /// analysis result can be rendered in any supported language.
+    /// </summary>
+    public Issue(IssueSeverity severity, string titleKey, string detailKey, params object?[] args)
     {
         Severity = severity;
-        Title = title;
-        Detail = detail;
+        TitleKey = titleKey;
+        DetailKey = detailKey;
+        Args = args;
     }
 
     public IssueSeverity Severity { get; set; }
 
-    public string Title { get; set; } = string.Empty;
+    public string TitleKey { get; set; } = string.Empty;
 
-    public string Detail { get; set; } = string.Empty;
+    public string DetailKey { get; set; } = string.Empty;
+
+    public object?[] Args { get; set; } = Array.Empty<object?>();
+
+    public string Title => Localization.S.L(TitleKey);
+
+    public string Detail => Args.Length == 0
+        ? Localization.S.L(DetailKey)
+        : Localization.S.F(DetailKey, Args);
 
     public string SeverityText => Severity switch
     {
-        IssueSeverity.Critical => "Critical",
-        IssueSeverity.Warning => "Warning",
-        _ => "Info",
+        IssueSeverity.Critical => Localization.S.L("S.Issues.Critical"),
+        IssueSeverity.Warning => Localization.S.L("S.Issues.Warning"),
+        _ => Localization.S.L("S.Issues.Info"),
     };
 }
 

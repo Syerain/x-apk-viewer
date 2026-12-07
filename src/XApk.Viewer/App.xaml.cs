@@ -1,5 +1,8 @@
 using System.Windows;
 using System.Windows.Threading;
+using XApkViewer.Localization;
+using XApkViewer.Settings;
+using XApkViewer.Theming;
 
 namespace XApkViewer;
 
@@ -14,13 +17,46 @@ public partial class App : Application
 
     public string? InitialFilePath { get; set; }
 
+    public AppSettings Settings { get; private set; } = new();
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        var window = new MainWindow(InitialFilePath);
+        Settings = AppSettings.Load();
+        S.Apply(Settings.Language);
+        ThemeManager.Initialize(Settings.ThemeMode);
+
+        var window = new MainWindow(InitialFilePath, Settings);
         MainWindow = window;
         window.Show();
+    }
+
+    /// <summary>
+    /// Recreates the main window. A language change needs this because translated
+    /// text is resolved while the XAML is loaded.
+    /// </summary>
+    public void RestartWindow(string? filePath)
+    {
+        Window? previous = MainWindow;
+        var window = new MainWindow(filePath, Settings);
+
+        if (previous is not null && previous.WindowState == WindowState.Normal)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = previous.Left;
+            window.Top = previous.Top;
+            window.Width = previous.Width;
+            window.Height = previous.Height;
+        }
+        else if (previous is not null)
+        {
+            window.WindowState = previous.WindowState;
+        }
+
+        MainWindow = window;
+        window.Show();
+        previous?.Close();
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
@@ -41,7 +77,7 @@ public partial class App : Application
     {
         string logPath = WriteLog(exception);
         MessageBox.Show(
-            $"x-apk-viewer encountered an unexpected error.\n\n{exception.Message}\n\nDetails were written to:\n{logPath}",
+            S.F("S.Dialog.Unexpected", exception.Message, logPath),
             AppInfo.Name,
             MessageBoxButton.OK,
             MessageBoxImage.Error);
@@ -49,9 +85,7 @@ public partial class App : Application
 
     private static string WriteLog(Exception exception)
     {
-        string directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "x-apk-viewer");
+        string directory = AppSettings.Directory;
         string path = Path.Combine(directory, "error.log");
 
         try

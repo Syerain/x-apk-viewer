@@ -7,8 +7,11 @@ using System.Windows.Input;
 using Microsoft.Win32;
 using XApkViewer.Apk;
 using XApkViewer.Cli;
+using XApkViewer.Localization;
 using XApkViewer.Models;
 using XApkViewer.Registration;
+using XApkViewer.Settings;
+using XApkViewer.Theming;
 using XApkViewer.ViewModels;
 
 namespace XApkViewer;
@@ -16,6 +19,7 @@ namespace XApkViewer;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel = new();
+    private readonly AppSettings _settings;
     private readonly string? _initialFilePath;
     private ICollectionView? _permissionView;
     private ICollectionView? _componentView;
@@ -23,12 +27,44 @@ public partial class MainWindow : Window
     private bool _isLoading;
     private string? _currentPath;
 
-    public MainWindow(string? initialFilePath)
+    internal MainWindow(string? initialFilePath, AppSettings settings)
     {
+        _settings = settings;
         InitializeComponent();
         DataContext = _viewModel;
         _initialFilePath = initialFilePath;
+
         Loaded += MainWindow_Loaded;
+        SourceInitialized += (_, _) => ThemeManager.RegisterWindow(this);
+        ThemeManager.ThemeChanged += OnThemeChanged;
+
+        MoreMenu.Opened += (_, _) => UpdateMenuChecks();
+        UpdateMenuChecks();
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        // Rebuild bindings so converters that resolve palette brushes repaint.
+        DataContext = null;
+        DataContext = _viewModel;
+
+        if (IsLoaded)
+        {
+            UpdateMenuChecks();
+        }
+    }
+
+    private void UpdateMenuChecks()
+    {
+        string theme = _settings.Theme.ToLowerInvariant();
+        ThemeAutoItem.IsChecked = theme is not ("light" or "dark");
+        ThemeLightItem.IsChecked = theme == "light";
+        ThemeDarkItem.IsChecked = theme == "dark";
+
+        string language = _settings.Language.ToLowerInvariant();
+        LanguageAutoItem.IsChecked = language is not ("en" or "zh");
+        LanguageEnglishItem.IsChecked = language == "en";
+        LanguageChineseItem.IsChecked = language == "zh";
     }
 
     private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -50,13 +86,13 @@ public partial class MainWindow : Window
 
         if (!File.Exists(path))
         {
-            _viewModel.SetError("The selected file does not exist.", path);
+            _viewModel.SetError(S.L("S.Error.FileMissing"), path);
             return;
         }
 
         _isLoading = true;
         _currentPath = path;
-        _viewModel.SetBusy("Opening " + Path.GetFileName(path));
+        _viewModel.SetBusy(S.L("S.Busy.Opening"));
 
         var progress = new Progress<string>(stage => _viewModel.SetStage(stage));
 
@@ -76,7 +112,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            _viewModel.SetError("The analysis failed unexpectedly: " + ex.Message, path);
+            _viewModel.SetError(S.F("S.Error.Unexpected", ex.Message), path);
         }
         finally
         {
@@ -127,7 +163,7 @@ public partial class MainWindow : Window
             return false;
         }
 
-        string kind = (ComponentKindBox.SelectedItem as ComboBoxItem)?.Content as string ?? "All components";
+        string kind = (ComponentKindBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "All components";
         if (kind != "All components" && !string.Equals(component.Kind, kind, StringComparison.Ordinal))
         {
             return false;
@@ -209,8 +245,8 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Open an Android package",
-            Filter = "Android packages (*.apk)|*.apk|All files (*.*)|*.*",
+            Title = S.L("S.Dialog.OpenTitle"),
+            Filter = S.L("S.Dialog.ApkFiles"),
             CheckFileExists = true,
             Multiselect = false,
         };
@@ -235,8 +271,8 @@ public partial class MainWindow : Window
 
         var dialog = new SaveFileDialog
         {
-            Title = "Export report",
-            Filter = "Text report (*.txt)|*.txt|JSON report (*.json)|*.json",
+            Title = S.L("S.Dialog.ExportTitle"),
+            Filter = S.L("S.Dialog.ExportFilter"),
             FileName = baseName + "-report.txt",
             DefaultExt = ".txt",
         };
@@ -251,11 +287,11 @@ public partial class MainWindow : Window
             bool json = dialog.FilterIndex == 2 || dialog.FileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
             string content = json ? ReportFormatter.ToJson(report, true) : ReportFormatter.ToText(report);
             File.WriteAllText(dialog.FileName, content, new UTF8Encoding(false));
-            _viewModel.SetStatusMessage($"Report exported to {dialog.FileName}");
+            _viewModel.SetStatusMessage(S.F("S.Status.Exported", dialog.FileName));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            MessageBox.Show(this, ex.Message, "The report could not be saved", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, ex.Message, S.L("S.Dialog.ExportFailed"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -313,11 +349,11 @@ public partial class MainWindow : Window
         try
         {
             Clipboard.SetText(text);
-            _viewModel.SetStatusMessage("Copied to the clipboard.");
+            _viewModel.SetStatusMessage(S.L("S.Status.Clipboard"));
         }
         catch (System.Runtime.InteropServices.COMException)
         {
-            MessageBox.Show(this, "The clipboard is currently used by another application.", AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, S.L("S.Dialog.ClipboardBusy"), AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 
@@ -327,9 +363,45 @@ public partial class MainWindow : Window
         MessageBox.Show(
             this,
             message,
-            ok ? "Open with registration" : "Registration failed",
+            ok ? S.L("S.Dialog.RegisterTitle") : S.L("S.Dialog.RegisterFailed"),
             MessageBoxButton.OK,
             ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { ContextMenu: { } menu } button)
+        {
+            menu.PlacementTarget = button;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+    }
+
+    private void Theme_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string tag })
+        {
+            return;
+        }
+
+        _settings.Theme = tag;
+        _settings.Save();
+        ThemeManager.SetMode(ThemeModeText.Parse(tag));
+        UpdateMenuChecks();
+    }
+
+    private void Language_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string tag })
+        {
+            return;
+        }
+
+        _settings.Language = tag;
+        _settings.Save();
+        S.Apply(tag);
+        (Application.Current as App)?.RestartWindow(_currentPath);
     }
 
     private void DismissError_Click(object sender, RoutedEventArgs e) => _viewModel.ClearError();
