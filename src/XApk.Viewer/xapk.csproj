@@ -12,9 +12,19 @@
     <StartupObject>XApkViewer.Program</StartupObject>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+
+    <!--
+      Versioning follows prompt_when-dev.md: versionCode is the positive integer
+      magicnum, versionName is dev<magicnum>. A temporary test build uses
+      MagicNum=0, which yields versionCode 0 and versionName dev.
+      Override per build with -p:MagicNum=<n>.
+    -->
+    <MagicNum Condition="'$(MagicNum)' == ''">1</MagicNum>
+    <Version>$(MagicNum).0.0</Version>
+    <AssemblyVersion>$(MagicNum).0.0.0</AssemblyVersion>
+    <FileVersion>$(MagicNum).0.0.0</FileVersion>
+    <InformationalVersion>dev$(MagicNum)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>x-apk-viewer</Product>
     <Description>Lightweight APK information viewer for Windows</Description>
     <Company>x-apk-viewer</Company>

@@ -295,7 +295,7 @@
                 <TabControl x:Name="MainTabs"
                             Visibility="{Binding HasReport, Converter={StaticResource BoolToVis}}">
 
-                    <TabItem Header="Overview">
+                    <TabItem Header="Overview" IsSelected="True">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,16,18,4">
                             <StackPanel>
                                 <ItemsControl ItemsSource="{Binding SummaryCards}"
@@ -1082,6 +1082,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="{Binding StatusText}"
                            Style="{StaticResource Caption}"
@@ -1092,6 +1093,12 @@
                            Style="{StaticResource Caption}"
                            VerticalAlignment="Center"
                            Margin="12,0,0,0" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding VersionText}"
+                           Style="{StaticResource Caption}"
+                           Foreground="{StaticResource TextTertiaryBrush}"
+                           VerticalAlignment="Center"
+                           Margin="16,0,0,0" />
             </Grid>
         </Border>
     </Grid>

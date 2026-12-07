@@ -202,8 +202,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     public string WindowTitle => _report is null
-        ? AppInfo.Name
-        : $"{_report.DisplayName} - {AppInfo.Name}";
+        ? $"{AppInfo.Name} {AppInfo.VersionName}"
+        : $"{_report.DisplayName} - {AppInfo.Name} {AppInfo.VersionName}";
+
+    public string VersionText => AppInfo.VersionText;
 
     public List<CardModel> SummaryCards
     {

@@ -15,6 +15,22 @@ extracted to disk.
 Both executables are single files. The standalone build is compressed and
 extracts its native libraries to a temporary folder on first start.
 
+## Version scheme
+
+The version follows `S:/agent/prompt_when-dev.md`: `versionCode` is the positive
+integer magicnum, `versionName` is `dev<magicnum>`. A temporary test build uses
+magicnum 0, which yields versionCode 0 and versionName `dev`.
+
+The magicnum is a single project property, so a new build needs one value:
+
+```
+dotnet publish ... -p:MagicNum=2
+```
+
+Current build: versionCode 1, versionName `dev1`. The value is surfaced in four
+places: the window title, the status bar, `--version` and the report header, and
+the file properties (`File version 1.0.0.0`, `Product version dev1`).
+
 ## Usage
 
 ```
@@ -126,12 +142,16 @@ scripts/          helper scripts for capture and manual verification
 ## Build from source
 
 ```
-dotnet build src/XApk.Viewer/xapk.csproj -c Release
+dotnet build src/XApk.Viewer/xapk.csproj -c Release -p:MagicNum=<n>
+dotnet restore src/XApk.Viewer/xapk.csproj -r win-x64 -p:RuntimeFrameworkVersion=8.0.28
 dotnet publish src/XApk.Viewer/xapk.csproj -c Release -r win-x64 --self-contained false \
-  -p:PublishSingleFile=true -p:RuntimeFrameworkVersion=8.0.28 -o dist/framework-dependent
+  -p:PublishSingleFile=true -p:RuntimeFrameworkVersion=8.0.28 -p:MagicNum=<n> \
+  -o dist/framework-dependent --no-restore
+dotnet restore src/XApk.Viewer/xapk.csproj -r win-x64 -p:RuntimeFrameworkVersion=8.0.28 -p:SelfContained=true
 dotnet publish src/XApk.Viewer/xapk.csproj -c Release -r win-x64 --self-contained true \
   -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true \
-  -p:IncludeNativeLibrariesForSelfExtract=true -p:RuntimeFrameworkVersion=8.0.28 -o dist/standalone
+  -p:IncludeNativeLibrariesForSelfExtract=true -p:RuntimeFrameworkVersion=8.0.28 -p:MagicNum=<n> \
+  -o dist/standalone --no-restore
 ```
 
 The runtime packs are not part of the SDK, so the first publish needs NuGet access.

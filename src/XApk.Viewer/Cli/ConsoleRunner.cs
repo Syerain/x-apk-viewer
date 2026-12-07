@@ -26,7 +26,7 @@ internal static class ConsoleRunner
 
         if (options.Version)
         {
-            Console.Out.WriteLine($"{AppInfo.Name} {AppInfo.Version}");
+            Console.Out.WriteLine($"{AppInfo.Name} {AppInfo.VersionText}");
             return 0;
         }
 

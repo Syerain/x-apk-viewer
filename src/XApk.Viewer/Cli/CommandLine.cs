@@ -134,7 +134,7 @@ public sealed class CommandLineOptions
     public static string Usage(string executable)
     {
         return $"""
-            {AppInfo.Name} {AppInfo.Version}
+            {AppInfo.Name} {AppInfo.VersionText}
             {AppInfo.Tagline}
 
             Usage:

@@ -13,7 +13,7 @@ internal static class ReportFormatter
     public static string ToText(ApkReport report)
     {
         var sb = new StringBuilder(16 * 1024);
-        sb.AppendLine($"{AppInfo.Name} {AppInfo.Version}");
+        sb.AppendLine($"{AppInfo.Name} {AppInfo.VersionText}");
         sb.AppendLine($"Generated {report.AnalyzedAt:yyyy-MM-dd HH:mm:ss} in {report.Duration.TotalMilliseconds:0} ms");
         sb.AppendLine();
 
@@ -346,7 +346,8 @@ internal static class ReportFormatter
             tool = new
             {
                 name = AppInfo.Name,
-                version = AppInfo.Version,
+                version = AppInfo.VersionName,
+                versionCode = AppInfo.VersionCode,
             },
             generatedAt = report.AnalyzedAt,
             analysisDurationMs = (long)report.Duration.TotalMilliseconds,
