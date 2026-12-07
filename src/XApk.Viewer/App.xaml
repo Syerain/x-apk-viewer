@@ -1,0 +1,21 @@
+<Application x:Class="XApkViewer.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="clr-namespace:XApkViewer.Converters">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Theme/Win10Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVis" />
+            <converters:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis" />
+            <converters:NullToVisibilityConverter x:Key="NullToVis" />
+            <converters:EmptyStringToVisibilityConverter x:Key="StringToVis" />
+            <converters:SeverityToBrushConverter x:Key="SeverityBrush" />
+            <converters:SeverityToBackgroundConverter x:Key="SeverityBackground" />
+            <converters:SignatureStatusBrushConverter x:Key="SignatureBrush" />
+            <converters:SignatureStatusBackgroundConverter x:Key="SignatureBackground" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
